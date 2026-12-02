@@ -13,6 +13,15 @@
         <intent>
             <action android:name="android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION" />
         </intent>
+        <package android:name="com.google.android.apps.recorder" />
+        <package android:name="com.sec.android.app.voicenote" />
+        <package android:name="com.android.soundrecorder" />
+        <package android:name="com.coloros.soundrecorder" />
+        <package android:name="com.oppo.soundrecorder" />
+        <package android:name="com.oneplus.soundrecorder" />
+        <package android:name="com.miui.voicerecorder" />
+        <package android:name="com.danielkim.soundrecorder" />
+        <package android:name="com.andrwq.recorder" />
     </queries>
 
     <application

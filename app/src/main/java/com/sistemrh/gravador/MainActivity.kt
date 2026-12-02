@@ -24,11 +24,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnOverlay: Button
     private lateinit var btnFsi: Button
     private lateinit var btnTest: Button
+    private lateinit var btnForce: Button
     private lateinit var tvStatus: TextView
     private lateinit var tvLevel: TextView
     private lateinit var tvThreshold: TextView
     private lateinit var tvMode: TextView
     private lateinit var tvRecordings: TextView
+    private lateinit var tvLog: TextView
     private lateinit var seekThreshold: SeekBar
 
     private val uiTick = object : Runnable {
@@ -46,11 +48,13 @@ class MainActivity : AppCompatActivity() {
         btnOverlay = findViewById(R.id.btnOverlay)
         btnFsi = findViewById(R.id.btnFsi)
         btnTest = findViewById(R.id.btnTest)
+        btnForce = findViewById(R.id.btnForce)
         tvStatus = findViewById(R.id.tvStatus)
         tvLevel = findViewById(R.id.tvLevel)
         tvThreshold = findViewById(R.id.tvThreshold)
         tvMode = findViewById(R.id.tvMode)
         tvRecordings = findViewById(R.id.tvRecordings)
+        tvLog = findViewById(R.id.tvLog)
         seekThreshold = findViewById(R.id.seekThreshold)
 
         seekThreshold.max = RecordingService.MAX_THRESHOLD - RecordingService.MIN_THRESHOLD
@@ -86,6 +90,11 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT))
         }
         btnTest.setOnClickListener { testNativeRecorder() }
+        btnForce.setOnClickListener {
+            val intent = Intent(this, RecordingService::class.java)
+                .setAction(RecordingService.ACTION_FORCE_TRIGGER)
+            startService(intent)
+        }
     }
 
     override fun onResume() {
@@ -157,6 +166,8 @@ class MainActivity : AppCompatActivity() {
             if (running) RecordingService.levelFlow.value else 0
         )
         tvRecordings.text = RecordingService.recordingsSummary(this)
+        tvLog.text = RecordingService.logFlow.value.joinToString("\n")
+        btnForce.isEnabled = running && !RecordingService.externalActive && !RecordingService.recording
 
         val canOverlay = Settings.canDrawOverlays(this)
         val canFsi = canUseFsi()

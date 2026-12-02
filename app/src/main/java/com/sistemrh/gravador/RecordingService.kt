@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -24,6 +25,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 import kotlin.math.sqrt
@@ -43,12 +45,6 @@ class RecordingService : Service() {
 
     @Volatile
     private var capturing = false
-
-    @Volatile
-    private var recording = false
-
-    @Volatile
-    private var externalActive = false
 
     private var pendingAction: Runnable? = null
     private var currentFile: File? = null
@@ -74,6 +70,13 @@ class RecordingService : Service() {
             }
             return START_STICKY
         }
+        if (intent?.action == ACTION_FORCE_TRIGGER) {
+            if (running && !recording && !externalActive) {
+                lastTrigger = 0L
+                triggerRecording()
+            }
+            return START_STICKY
+        }
         if (running) return START_STICKY
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -85,6 +88,7 @@ class RecordingService : Service() {
         acquireWakeLock()
         running = true
         isRunning = true
+        logEvent("Escuta iniciada (limiar $threshold)")
         startCapture()
         return START_STICKY
     }
@@ -242,6 +246,7 @@ class RecordingService : Service() {
         soundMs = 0L
         silenceMs = 0L
         lastTrigger = System.currentTimeMillis()
+        logEvent("Voz detectada (RMS ${levelFlow.value} ≥ $threshold) — acionando")
         capturing = false
         pendingAction = Runnable { startRecording() }
     }
@@ -265,17 +270,26 @@ class RecordingService : Service() {
 
     private fun tryLaunchNativeRecorder(): Boolean {
         if (Settings.canDrawOverlays(this)) {
-            if (launchSystemRecorderDirectly()) return true
+            if (launchSystemRecorderDirectly()) {
+                logEvent("Gravador nativo aberto (sobreposição)")
+                return true
+            }
+            logEvent("Nenhum app de gravação encontrado no aparelho")
+            return false
         }
         if (canUseFullScreenIntent()) {
-            return launchSystemRecorderViaFullScreenIntent()
+            if (launchSystemRecorderViaFullScreenIntent()) {
+                logEvent("Notificação em tela cheia enviada")
+                return true
+            }
+            return false
         }
+        logEvent("Sem sobreposição nem tela cheia — usando gravação interna")
         return false
     }
 
     private fun launchSystemRecorderDirectly(): Boolean {
-        val intent = Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = findRecorderIntent(packageManager) ?: return false
         return try {
             startActivity(intent)
             true
@@ -440,9 +454,54 @@ class RecordingService : Service() {
 
         @Volatile
         var isRunning = false
-            private set
+
+        @Volatile
+        var recording = false
+
+        @Volatile
+        var externalActive = false
 
         const val ACTION_PAUSE_FOR_EXTERNAL = "com.sistemrh.gravador.PAUSE_FOR_EXTERNAL"
+        const val ACTION_FORCE_TRIGGER = "com.sistemrh.gravador.FORCE_TRIGGER"
+
+        val logFlow = MutableStateFlow<List<String>>(emptyList())
+
+        private val logLines = ArrayDeque<String>()
+        private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+        private val RECORDER_PACKAGES = listOf(
+            "com.google.android.apps.recorder",
+            "com.sec.android.app.voicenote",
+            "com.android.soundrecorder",
+            "com.coloros.soundrecorder",
+            "com.oppo.soundrecorder",
+            "com.oneplus.soundrecorder",
+            "com.miui.voicerecorder",
+            "com.danielkim.soundrecorder",
+            "com.andrwq.recorder"
+        )
+
+        fun findRecorderIntent(pm: PackageManager): Intent? {
+            val soundAction = Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+            pm.queryIntentActivities(soundAction, 0).firstOrNull()?.let {
+                return soundAction.setPackage(it.activityInfo.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            for (pkg in RECORDER_PACKAGES) {
+                pm.getLaunchIntentForPackage(pkg)?.let {
+                    return it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            return null
+        }
+
+        private fun logEvent(msg: String) {
+            synchronized(logLines) {
+                logLines.addFirst("${timeFmt.format(Date())}  $msg")
+                while (logLines.size > 12) logLines.removeLast()
+                logFlow.value = logLines.toList()
+            }
+        }
 
         val levelFlow = MutableStateFlow(0)
         val thresholdFlow = MutableStateFlow(DEFAULT_THRESHOLD)

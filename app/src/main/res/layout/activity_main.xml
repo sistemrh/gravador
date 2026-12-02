@@ -70,6 +70,13 @@
         android:layout_marginTop="8dp"
         android:text="@string/test_recorder" />
 
+    <Button
+        android:id="@+id/btnForce"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/force_trigger" />
+
     <TextView
         android:id="@+id/tvMode"
         android:layout_width="match_parent"
@@ -83,5 +90,17 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:textSize="14sp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="160dp"
+        android:layout_marginTop="12dp">
+
+        <TextView
+            android:id="@+id/tvLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp" />
+    </ScrollView>
 
 </LinearLayout>
