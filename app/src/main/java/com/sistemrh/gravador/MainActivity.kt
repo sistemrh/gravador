@@ -29,7 +29,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvLevel: TextView
     private lateinit var tvThreshold: TextView
     private lateinit var tvMode: TextView
-    private lateinit var tvRecordings: TextView
     private lateinit var tvLog: TextView
     private lateinit var seekThreshold: SeekBar
 
@@ -53,7 +52,6 @@ class MainActivity : AppCompatActivity() {
         tvLevel = findViewById(R.id.tvLevel)
         tvThreshold = findViewById(R.id.tvThreshold)
         tvMode = findViewById(R.id.tvMode)
-        tvRecordings = findViewById(R.id.tvRecordings)
         tvLog = findViewById(R.id.tvLog)
         seekThreshold = findViewById(R.id.seekThreshold)
 
@@ -165,9 +163,8 @@ class MainActivity : AppCompatActivity() {
             R.string.level_label,
             if (running) RecordingService.levelFlow.value else 0
         )
-        tvRecordings.text = RecordingService.recordingsSummary(this)
         tvLog.text = RecordingService.logFlow.value.joinToString("\n")
-        btnForce.isEnabled = running && !RecordingService.externalActive && !RecordingService.recording
+        btnForce.isEnabled = running && !RecordingService.externalActive
 
         val canOverlay = Settings.canDrawOverlays(this)
         val canFsi = canUseFsi()

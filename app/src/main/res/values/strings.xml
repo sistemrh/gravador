@@ -18,8 +18,9 @@
     <string name="force_trigger">Forçar acionamento (diagnóstico)</string>
     <string name="no_recorder_app">Nenhum app de gravação encontrado neste aparelho</string>
     <string name="mode_external">Modo: abre o gravador nativo do Android ao detectar voz</string>
-    <string name="mode_internal">Modo: gravação interna (gravador nativo indisponível) — .m4a em files/recordings</string>
+    <string name="mode_internal">Gravador nativo indisponível — verifique permissões e o log abaixo</string>
     <string name="fsi_channel">Acionamento do gravador</string>
     <string name="fsi_title">Voz detectada</string>
     <string name="fsi_text">Abrindo o gravador do Android</string>
+    <string name="manual_open_text">Toque para abrir o gravador do Android</string>
 </resources>

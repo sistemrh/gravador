@@ -84,13 +84,6 @@
         android:layout_marginTop="16dp"
         android:textSize="14sp" />
 
-    <TextView
-        android:id="@+id/tvRecordings"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:textSize="14sp" />
-
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="160dp"
