@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ class RecordingService : Service() {
     private var audioRecord: AudioRecord? = null
     private var captureThread: Thread? = null
     private var resumeThread: Thread? = null
+    private var monitorThread: Thread? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -48,6 +50,7 @@ class RecordingService : Service() {
     @Volatile
     private var externalActive = false
 
+    private var pendingAction: Runnable? = null
     private var currentFile: File? = null
     private var soundMs = 0L
     private var silenceMs = 0L
@@ -59,7 +62,7 @@ class RecordingService : Service() {
     override fun onCreate() {
         super.onCreate()
         thresholdFlow.value = loadThreshold(this)
-        createChannel()
+        createChannels()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -88,8 +91,10 @@ class RecordingService : Service() {
         if (capture != null && capture !== Thread.currentThread()) capture.join(2000)
         val resume = resumeThread
         if (resume != null && resume !== Thread.currentThread()) resume.join(2000)
+        val monitor = monitorThread
+        if (monitor != null && monitor !== Thread.currentThread()) monitor.join(2000)
         audioRecord = null
-        stopRecorder()
+        stopInternalRecording()
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         super.onDestroy()
@@ -126,13 +131,22 @@ class RecordingService : Service() {
             .build()
     }
 
-    private fun createChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notification_channel),
-            NotificationManager.IMPORTANCE_LOW
+    private fun createChannels() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notification_channel),
+                NotificationManager.IMPORTANCE_LOW
+            )
         )
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                FSI_CHANNEL_ID,
+                getString(R.string.fsi_channel),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        )
     }
 
     private fun acquireWakeLock() {
@@ -162,7 +176,7 @@ class RecordingService : Service() {
     }
 
     private fun startCapture() {
-        if (!running || capturing) return
+        if (!running || capturing || recording) return
         val record = createAudioRecord()
         if (record == null) {
             mainHandler.postDelayed({ if (running) startCapture() }, POLL_MS)
@@ -173,19 +187,23 @@ class RecordingService : Service() {
     }
 
     private fun runCaptureLoop(record: AudioRecord) {
-        record.startRecording()
-        audioRecord = record
-        val buffer = ShortArray(CHUNK_SIZE)
-        while (running && capturing) {
-            val read = record.read(buffer, 0, CHUNK_SIZE)
-            if (read > 0) processChunk(buffer, read)
-        }
         try {
-            record.stop()
-        } catch (_: Exception) {
+            record.startRecording()
+            audioRecord = record
+            val buffer = ShortArray(CHUNK_SIZE)
+            while (running && capturing) {
+                val read = record.read(buffer, 0, CHUNK_SIZE)
+                if (read > 0) processChunk(buffer, read)
+            }
+        } finally {
+            try {
+                record.stop()
+            } catch (_: Exception) {
+            }
+            record.release()
+            if (audioRecord === record) audioRecord = null
         }
-        record.release()
-        if (audioRecord === record) audioRecord = null
+        pendingAction?.let { pendingAction = null; it.run() }
     }
 
     private fun processChunk(buffer: ShortArray, read: Int) {
@@ -209,8 +227,6 @@ class RecordingService : Service() {
         val cooledDown = System.currentTimeMillis() - lastTrigger >= TRIGGER_COOLDOWN_MS
         if (!recording && !externalActive && cooledDown && soundMs >= SOUND_START_MS) {
             triggerRecording()
-        } else if (recording && silenceMs >= SILENCE_STOP_MS) {
-            stopRecorder()
         }
     }
 
@@ -218,22 +234,68 @@ class RecordingService : Service() {
         soundMs = 0L
         silenceMs = 0L
         lastTrigger = System.currentTimeMillis()
-        if (Settings.canDrawOverlays(this) && launchSystemRecorder()) {
+        capturing = false
+        pendingAction = Runnable { startRecording() }
+    }
+
+    private fun startRecording() {
+        if (!running) return
+        if (tryLaunchNativeRecorder()) {
             externalActive = true
-            capturing = false
             scheduleExternalResume()
         } else {
-            startRecorder()
+            startInternalRecording()
         }
     }
 
-    private fun launchSystemRecorder(): Boolean {
+    private fun canUseFullScreenIntent(): Boolean =
+        if (Build.VERSION.SDK_INT >= 34) {
+            getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        } else {
+            true
+        }
+
+    private fun tryLaunchNativeRecorder(): Boolean {
+        if (Settings.canDrawOverlays(this)) {
+            if (launchSystemRecorderDirectly()) return true
+        }
+        if (canUseFullScreenIntent()) {
+            return launchSystemRecorderViaFullScreenIntent()
+        }
+        return false
+    }
+
+    private fun launchSystemRecorderDirectly(): Boolean {
         val intent = Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             startActivity(intent)
             true
         } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun launchSystemRecorderViaFullScreenIntent(): Boolean {
+        val trampoline = PendingIntent.getActivity(
+            this,
+            RECORDER_REQUEST_CODE,
+            Intent(this, RecorderLaunchActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, FSI_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(getString(R.string.fsi_title))
+            .setContentText(getString(R.string.fsi_text))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(trampoline, true)
+            .setAutoCancel(true)
+            .build()
+        return try {
+            NotificationManagerCompat.from(this).notify(FSI_NOTIFICATION_ID, notification)
+            true
+        } catch (_: SecurityException) {
             false
         }
     }
@@ -266,17 +328,18 @@ class RecordingService : Service() {
         }.also { it.start() }
     }
 
-    private fun startRecorder() {
+    private fun startInternalRecording() {
+        if (!running) return
         val dir = File(filesDir, "recordings").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val file = File(dir, "gravacao_$stamp.m4a")
+        val mr = if (Build.VERSION.SDK_INT >= 31) {
+            MediaRecorder(this)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }
         try {
-            val mr = if (Build.VERSION.SDK_INT >= 31) {
-                MediaRecorder(this)
-            } else {
-                @Suppress("DEPRECATION")
-                MediaRecorder()
-            }
             mr.setAudioSource(MediaRecorder.AudioSource.MIC)
             mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -289,38 +352,74 @@ class RecordingService : Service() {
             recorder = mr
             currentFile = file
             recording = true
-            silenceMs = 0L
-        } catch (e: Exception) {
-            recorder?.release()
-            recorder = null
-            currentFile = null
+            monitorThread = Thread { monitorSilence() }.also { it.start() }
+        } catch (_: Exception) {
+            try {
+                mr.stop()
+            } catch (_: Exception) {
+            }
+            mr.release()
             file.delete()
+            if (running) startCapture()
         }
     }
 
-    private fun stopRecorder() {
+    private fun monitorSilence() {
+        try {
+            Thread.sleep(500)
+        } catch (_: InterruptedException) {
+            return
+        }
+        var silence = 0L
+        while (running && recording) {
+            val amplitude = try {
+                recorder?.maxAmplitude ?: 0
+            } catch (_: Exception) {
+                0
+            }
+            if (amplitude < threshold * AMPLITUDE_SILENCE_FACTOR) {
+                silence += SILENCE_POLL_MS
+                if (silence >= SILENCE_STOP_MS) break
+            } else {
+                silence = 0L
+            }
+            try {
+                Thread.sleep(SILENCE_POLL_MS)
+            } catch (_: InterruptedException) {
+                break
+            }
+        }
+        stopInternalRecording()
+        if (running) startCapture()
+    }
+
+    private fun stopInternalRecording() {
         val mr = recorder ?: return
+        recorder = null
+        recording = false
         try {
             mr.stop()
         } catch (_: Exception) {
             currentFile?.delete()
-        } finally {
-            mr.release()
-            recorder = null
-            recording = false
-            currentFile = null
-            silenceMs = 0L
-            soundMs = 0L
         }
+        mr.release()
+        currentFile = null
+        soundMs = 0L
+        silenceMs = 0L
     }
 
     companion object {
         private const val CHANNEL_ID = "gravador_escuta"
+        private const val FSI_CHANNEL_ID = "gravador_acionamento"
         private const val NOTIFICATION_ID = 1
+        private const val FSI_NOTIFICATION_ID = 2
+        private const val RECORDER_REQUEST_CODE = 10
         private const val SAMPLE_RATE = 16000
         private const val CHUNK_SIZE = 2048
         private const val SOUND_START_MS = 400L
         private const val SILENCE_STOP_MS = 6000L
+        private const val SILENCE_POLL_MS = 250L
+        private const val AMPLITUDE_SILENCE_FACTOR = 2
         private const val POLL_MS = 2000L
         private const val EXTERNAL_RESUME_MIN_MS = 10000L
         private const val EXTERNAL_RESUME_MAX_MS = 300000L

@@ -13,5 +13,8 @@
     <string name="overlay_grant">Conceder permissão de sobreposição</string>
     <string name="overlay_ok">Sobreposição concedida ✓</string>
     <string name="mode_external">Modo: abre o gravador nativo do Android ao detectar voz</string>
-    <string name="mode_internal">Modo: gravação interna (sem permissão de sobreposição o gravador nativo não pode abrir em segundo plano)</string>
+    <string name="mode_internal">Modo: gravação interna (gravador nativo indisponível) — .m4a em files/recordings</string>
+    <string name="fsi_channel">Acionamento do gravador</string>
+    <string name="fsi_title">Voz detectada</string>
+    <string name="fsi_text">Abrindo o gravador do Android</string>
 </resources>

@@ -7,15 +7,20 @@ plano (tipo `microphone`) com wake lock, funcionando mesmo em modo de descanso (
 
 - Detecção de voz por RMS usando `AudioRecord` (16 kHz, mono, PCM 16-bit).
 - Limiar de RMS ajustável na tela principal (100–10000), persistido em `SharedPreferences`.
-- Ao detectar som acima do limiar por 400 ms, **abre o gravador nativo do Android**
-  (`MediaStore.Audio.Media.RECORD_SOUND_ACTION`).
-  - Requer a permissão "Sobrepor outras janelas" (solicitada na tela principal):
-    sem ela o Android bloqueia a abertura de Activity em segundo plano (API 29+).
-  - Enquanto o gravador nativo está em uso, a escuta é suspensa e retomada
-    automaticamente quando o microfone volta a ficar disponível.
-- Se o gravador nativo não estiver disponível (ou a permissão não for concedida),
-  grava internamente com `MediaRecorder` (AAC, 44,1 kHz, MPEG-4) em `.m4a`,
-  parando após 6 s de silêncio e voltando a escutar.
+- Ao detectar som acima do limiar por 400 ms, tenta **abrir o gravador nativo do
+  Android** (`MediaStore.Audio.Media.RECORD_SOUND_ACTION`), liberando o microfone
+  antes do acionamento. A abertura usa, nesta ordem:
+  1. "Sobrepor outras janelas" (se concedida);
+  2. **Full-screen intent** (notificação que lança o gravador direto na tela,
+     funciona com o aparelho bloqueado — a via usada por apps de alarme;
+     no Android 14+, ativar em Notificações do app, se necessário).
+- Enquanto o gravador nativo está em uso, a escuta é suspensa e retomada
+  automaticamente quando o microfone volta a ficar disponível.
+- Se o gravador nativo não puder ser aberto, grava internamente com
+  `MediaRecorder` (AAC, 44,1 kHz, MPEG-4) em `.m4a`. O microfone do serviço
+  (`AudioRecord`) é liberado antes de cada gravação — captura concorrente não é
+  permitida pelo Android e faz o `MediaRecorder` falhar ou gravar silêncio. O fim
+  da gravação usa o próprio `MediaRecorder.getMaxAmplitude()` (6 s de silêncio).
 - Gravações internas ficam em `files/recordings/` (armazenamento interno do app).
 - A tela principal mostra o nível RMS atual, o modo ativo e o resumo das gravações
   internas; há um intervalo mínimo de 15 s entre acionamentos.
