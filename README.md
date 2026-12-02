@@ -7,11 +7,18 @@ plano (tipo `microphone`) com wake lock, funcionando mesmo em modo de descanso (
 
 - Detecção de voz por RMS usando `AudioRecord` (16 kHz, mono, PCM 16-bit).
 - Limiar de RMS ajustável na tela principal (100–10000), persistido em `SharedPreferences`.
-- Ao detectar som acima do limiar por 400 ms, inicia a gravação com `MediaRecorder`
-  (AAC, 44,1 kHz, MPEG-4) em `.m4a`.
-- Encerra a gravação após 6 s de silêncio contínuo e volta a escutar.
-- Arquivos salvos em `files/recordings/` (armazenamento interno do app).
-- A tela principal mostra o nível RMS atual e o resumo das gravações.
+- Ao detectar som acima do limiar por 400 ms, **abre o gravador nativo do Android**
+  (`MediaStore.Audio.Media.RECORD_SOUND_ACTION`).
+  - Requer a permissão "Sobrepor outras janelas" (solicitada na tela principal):
+    sem ela o Android bloqueia a abertura de Activity em segundo plano (API 29+).
+  - Enquanto o gravador nativo está em uso, a escuta é suspensa e retomada
+    automaticamente quando o microfone volta a ficar disponível.
+- Se o gravador nativo não estiver disponível (ou a permissão não for concedida),
+  grava internamente com `MediaRecorder` (AAC, 44,1 kHz, MPEG-4) em `.m4a`,
+  parando após 6 s de silêncio e voltando a escutar.
+- Gravações internas ficam em `files/recordings/` (armazenamento interno do app).
+- A tela principal mostra o nível RMS atual, o modo ativo e o resumo das gravações
+  internas; há um intervalo mínimo de 15 s entre acionamentos.
 
 ## Stack
 

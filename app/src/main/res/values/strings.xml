@@ -10,4 +10,8 @@
     <string name="permission_needed">Conceda a permissão de microfone para iniciar</string>
     <string name="status_running">Escuta ativa em segundo plano</string>
     <string name="status_stopped">Escuta parada</string>
+    <string name="overlay_grant">Conceder permissão de sobreposição</string>
+    <string name="overlay_ok">Sobreposição concedida ✓</string>
+    <string name="mode_external">Modo: abre o gravador nativo do Android ao detectar voz</string>
+    <string name="mode_internal">Modo: gravação interna (sem permissão de sobreposição o gravador nativo não pode abrir em segundo plano)</string>
 </resources>

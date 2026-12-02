@@ -3,8 +3,10 @@ package com.sistemrh.gravador
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
@@ -16,9 +18,11 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
 
     private lateinit var btnToggle: Button
+    private lateinit var btnOverlay: Button
     private lateinit var tvStatus: TextView
     private lateinit var tvLevel: TextView
     private lateinit var tvThreshold: TextView
+    private lateinit var tvMode: TextView
     private lateinit var tvRecordings: TextView
     private lateinit var seekThreshold: SeekBar
 
@@ -34,9 +38,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         btnToggle = findViewById(R.id.btnToggle)
+        btnOverlay = findViewById(R.id.btnOverlay)
         tvStatus = findViewById(R.id.tvStatus)
         tvLevel = findViewById(R.id.tvLevel)
         tvThreshold = findViewById(R.id.tvThreshold)
+        tvMode = findViewById(R.id.tvMode)
         tvRecordings = findViewById(R.id.tvRecordings)
         seekThreshold = findViewById(R.id.seekThreshold)
 
@@ -61,6 +67,14 @@ class MainActivity : AppCompatActivity() {
         )
 
         btnToggle.setOnClickListener { toggleService() }
+        btnOverlay.setOnClickListener {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+            )
+        }
     }
 
     override fun onResume() {
@@ -109,5 +123,12 @@ class MainActivity : AppCompatActivity() {
             if (running) RecordingService.levelFlow.value else 0
         )
         tvRecordings.text = RecordingService.recordingsSummary(this)
+
+        val canOverlay = Settings.canDrawOverlays(this)
+        btnOverlay.setText(if (canOverlay) R.string.overlay_ok else R.string.overlay_grant)
+        btnOverlay.isEnabled = !canOverlay
+        tvMode.setText(
+            if (canOverlay) R.string.mode_external else R.string.mode_internal
+        )
     }
 }

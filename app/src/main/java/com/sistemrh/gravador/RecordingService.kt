@@ -12,9 +12,14 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.MediaStore
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.text.SimpleDateFormat
@@ -24,20 +29,29 @@ import kotlin.math.sqrt
 
 class RecordingService : Service() {
 
-    private var audioRecord: AudioRecord? = null
     private var recorder: MediaRecorder? = null
-    private var listenerThread: Thread? = null
+    private var audioRecord: AudioRecord? = null
+    private var captureThread: Thread? = null
+    private var resumeThread: Thread? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Volatile
     private var running = false
 
     @Volatile
+    private var capturing = false
+
+    @Volatile
     private var recording = false
+
+    @Volatile
+    private var externalActive = false
 
     private var currentFile: File? = null
     private var soundMs = 0L
     private var silenceMs = 0L
+    private var lastTrigger = 0L
 
     private val threshold: Int
         get() = thresholdFlow.value
@@ -50,27 +64,32 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (running) return START_STICKY
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startInForeground()
         acquireWakeLock()
         running = true
         isRunning = true
-        startListening()
+        startCapture()
         return START_STICKY
     }
 
     override fun onDestroy() {
         running = false
         isRunning = false
-        stopRecorder()
-        listenerThread?.join(1000)
-        audioRecord?.run {
-            try {
-                stop()
-            } catch (_: Exception) {
-            }
-            release()
-        }
+        externalActive = false
+        capturing = false
+        mainHandler.removeCallbacksAndMessages(null)
+        val capture = captureThread
+        if (capture != null && capture !== Thread.currentThread()) capture.join(2000)
+        val resume = resumeThread
+        if (resume != null && resume !== Thread.currentThread()) resume.join(2000)
         audioRecord = null
+        stopRecorder()
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         super.onDestroy()
@@ -79,11 +98,10 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?) = null
 
     private fun startInForeground() {
-        val notification = buildNotification()
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            notification,
+            buildNotification(),
             if (Build.VERSION.SDK_INT >= 30) {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
             } else {
@@ -125,35 +143,49 @@ class RecordingService : Service() {
         }
     }
 
-    private fun startListening() {
+    private fun createAudioRecord(): AudioRecord? {
         val minBuffer = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
-        val bufferSize = maxOf(minBuffer, CHUNK_SIZE * 4)
         val record = AudioRecord(
             MediaRecorder.AudioSource.MIC,
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
+            maxOf(minBuffer, CHUNK_SIZE * 4)
         )
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             record.release()
-            stopSelf()
+            return null
+        }
+        return record
+    }
+
+    private fun startCapture() {
+        if (!running || capturing) return
+        val record = createAudioRecord()
+        if (record == null) {
+            mainHandler.postDelayed({ if (running) startCapture() }, POLL_MS)
             return
         }
-        audioRecord = record
-        record.startRecording()
+        capturing = true
+        captureThread = Thread { runCaptureLoop(record) }.also { it.start() }
+    }
 
-        listenerThread = Thread({
-            val buffer = ShortArray(CHUNK_SIZE)
-            while (running) {
-                val read = record.read(buffer, 0, CHUNK_SIZE)
-                if (read <= 0) continue
-                processChunk(buffer, read)
-            }
-        }, "EscutaRMS")
-        listenerThread?.start()
+    private fun runCaptureLoop(record: AudioRecord) {
+        record.startRecording()
+        audioRecord = record
+        val buffer = ShortArray(CHUNK_SIZE)
+        while (running && capturing) {
+            val read = record.read(buffer, 0, CHUNK_SIZE)
+            if (read > 0) processChunk(buffer, read)
+        }
+        try {
+            record.stop()
+        } catch (_: Exception) {
+        }
+        record.release()
+        if (audioRecord === record) audioRecord = null
     }
 
     private fun processChunk(buffer: ShortArray, read: Int) {
@@ -174,11 +206,64 @@ class RecordingService : Service() {
             if (recording) silenceMs += chunkMs
         }
 
-        if (!recording && soundMs >= SOUND_START_MS) {
-            startRecorder()
+        val cooledDown = System.currentTimeMillis() - lastTrigger >= TRIGGER_COOLDOWN_MS
+        if (!recording && !externalActive && cooledDown && soundMs >= SOUND_START_MS) {
+            triggerRecording()
         } else if (recording && silenceMs >= SILENCE_STOP_MS) {
             stopRecorder()
         }
+    }
+
+    private fun triggerRecording() {
+        soundMs = 0L
+        silenceMs = 0L
+        lastTrigger = System.currentTimeMillis()
+        if (Settings.canDrawOverlays(this) && launchSystemRecorder()) {
+            externalActive = true
+            capturing = false
+            scheduleExternalResume()
+        } else {
+            startRecorder()
+        }
+    }
+
+    private fun launchSystemRecorder(): Boolean {
+        val intent = Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun scheduleExternalResume() {
+        resumeThread = Thread {
+            try {
+                Thread.sleep(EXTERNAL_RESUME_MIN_MS)
+            } catch (_: InterruptedException) {
+                return@Thread
+            }
+            var waited = EXTERNAL_RESUME_MIN_MS
+            while (running && externalActive && waited < EXTERNAL_RESUME_MAX_MS) {
+                val record = createAudioRecord()
+                if (record != null) {
+                    externalActive = false
+                    capturing = true
+                    runCaptureLoop(record)
+                    return@Thread
+                }
+                try {
+                    Thread.sleep(POLL_MS)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+                waited += POLL_MS
+            }
+            externalActive = false
+            if (running) startCapture()
+        }.also { it.start() }
     }
 
     private fun startRecorder() {
@@ -236,6 +321,10 @@ class RecordingService : Service() {
         private const val CHUNK_SIZE = 2048
         private const val SOUND_START_MS = 400L
         private const val SILENCE_STOP_MS = 6000L
+        private const val POLL_MS = 2000L
+        private const val EXTERNAL_RESUME_MIN_MS = 10000L
+        private const val EXTERNAL_RESUME_MAX_MS = 300000L
+        private const val TRIGGER_COOLDOWN_MS = 15000L
         const val MIN_THRESHOLD = 100
         const val MAX_THRESHOLD = 10000
         private const val DEFAULT_THRESHOLD = 800
@@ -266,7 +355,7 @@ class RecordingService : Service() {
             val dir = File(context.filesDir, "recordings")
             val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".m4a") } ?: emptyArray()
             val totalMb = files.sumOf { it.length() } / (1024.0 * 1024.0)
-            return "Gravações: ${files.size} arquivo(s), %.1f MB em files/recordings".format(totalMb)
+            return "Gravações internas: ${files.size} arquivo(s), %.1f MB".format(totalMb)
         }
     }
 }
