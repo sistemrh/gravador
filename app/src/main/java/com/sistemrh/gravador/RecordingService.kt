@@ -66,6 +66,14 @@ class RecordingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE_FOR_EXTERNAL) {
+            if (running && !externalActive && !recording) {
+                externalActive = true
+                capturing = false
+                pendingAction = Runnable { scheduleExternalResume() }
+            }
+            return START_STICKY
+        }
         if (running) return START_STICKY
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -433,6 +441,8 @@ class RecordingService : Service() {
         @Volatile
         var isRunning = false
             private set
+
+        const val ACTION_PAUSE_FOR_EXTERNAL = "com.sistemrh.gravador.PAUSE_FOR_EXTERNAL"
 
         val levelFlow = MutableStateFlow(0)
         val thresholdFlow = MutableStateFlow(DEFAULT_THRESHOLD)

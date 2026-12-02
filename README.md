@@ -24,6 +24,24 @@ plano (tipo `microphone`) com wake lock, funcionando mesmo em modo de descanso (
 - Gravações internas ficam em `files/recordings/` (armazenamento interno do app).
 - A tela principal mostra o nível RMS atual, o modo ativo e o resumo das gravações
   internas; há um intervalo mínimo de 15 s entre acionamentos.
+- Botão "Testar gravador nativo" abre o gravador do Android na hora (com a escuta
+  pausada) para validar o acionamento.
+
+## Permissão de abertura em segundo plano
+
+Para abrir o gravador nativo automaticamente (app em segundo plano), o Android
+exige um destes acessos especiais:
+
+1. **Sobrepor outras janelas** — botão na tela principal.
+2. **Notificações em tela cheia (full-screen intent)** — no Android 14+ o Google
+   nega por padrão a apps que não são de chamadas/alarme; conceda manualmente:
+   - pelo botão "Permitir abertura em tela cheia" na tela principal, ou
+   - via ADB (sem interface):
+     ```bash
+     adb shell appops set com.sistemrh.gravador SYSTEM_ALERT_WINDOW allow
+     ```
+
+Sem nenhum dos dois, o app registra internamente em `.m4a` como alternativa.
 
 ## Stack
 

@@ -1,12 +1,15 @@
 package com.sistemrh.gravador
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.Settings
+import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
@@ -19,6 +22,8 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var btnToggle: Button
     private lateinit var btnOverlay: Button
+    private lateinit var btnFsi: Button
+    private lateinit var btnTest: Button
     private lateinit var tvStatus: TextView
     private lateinit var tvLevel: TextView
     private lateinit var tvThreshold: TextView
@@ -39,6 +44,8 @@ class MainActivity : AppCompatActivity() {
 
         btnToggle = findViewById(R.id.btnToggle)
         btnOverlay = findViewById(R.id.btnOverlay)
+        btnFsi = findViewById(R.id.btnFsi)
+        btnTest = findViewById(R.id.btnTest)
         tvStatus = findViewById(R.id.tvStatus)
         tvLevel = findViewById(R.id.tvLevel)
         tvThreshold = findViewById(R.id.tvThreshold)
@@ -75,6 +82,10 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
+        btnFsi.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT))
+        }
+        btnTest.setOnClickListener { testNativeRecorder() }
     }
 
     override fun onResume() {
@@ -112,6 +123,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun testNativeRecorder() {
+        if (RecordingService.isRunning) {
+            val pause = Intent(this, RecordingService::class.java)
+                .setAction(RecordingService.ACTION_PAUSE_FOR_EXTERNAL)
+            startService(pause)
+        }
+        try {
+            startActivity(
+                Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.no_recorder_app, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun canUseFsi(): Boolean =
+        if (Build.VERSION.SDK_INT >= 34) {
+            getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+        } else {
+            true
+        }
+
     private fun updateUi() {
         val running = RecordingService.isRunning
         btnToggle.setText(if (running) R.string.stop_service else R.string.start_service)
@@ -125,10 +159,20 @@ class MainActivity : AppCompatActivity() {
         tvRecordings.text = RecordingService.recordingsSummary(this)
 
         val canOverlay = Settings.canDrawOverlays(this)
+        val canFsi = canUseFsi()
         btnOverlay.setText(if (canOverlay) R.string.overlay_ok else R.string.overlay_grant)
         btnOverlay.isEnabled = !canOverlay
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            btnFsi.visibility = View.VISIBLE
+            btnFsi.setText(if (canFsi) R.string.fsi_ok else R.string.fsi_grant)
+            btnFsi.isEnabled = !canFsi
+        } else {
+            btnFsi.visibility = View.GONE
+        }
+
         tvMode.setText(
-            if (canOverlay) R.string.mode_external else R.string.mode_internal
+            if (canOverlay || canFsi) R.string.mode_external else R.string.mode_internal
         )
     }
 }

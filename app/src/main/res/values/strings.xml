@@ -12,6 +12,10 @@
     <string name="status_stopped">Escuta parada</string>
     <string name="overlay_grant">Conceder permissão de sobreposição</string>
     <string name="overlay_ok">Sobreposição concedida ✓</string>
+    <string name="fsi_grant">Permitir abertura em tela cheia</string>
+    <string name="fsi_ok">Abertura em tela cheia permitida ✓</string>
+    <string name="test_recorder">Testar gravador nativo</string>
+    <string name="no_recorder_app">Nenhum app de gravação encontrado neste aparelho</string>
     <string name="mode_external">Modo: abre o gravador nativo do Android ao detectar voz</string>
     <string name="mode_internal">Modo: gravação interna (gravador nativo indisponível) — .m4a em files/recordings</string>
     <string name="fsi_channel">Acionamento do gravador</string>
