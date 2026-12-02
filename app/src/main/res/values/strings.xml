@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Gravador por Voz</string>
+    <string name="start_service">Iniciar escuta</string>
+    <string name="stop_service">Parar escuta</string>
+    <string name="threshold_label">Limiar de voz (RMS): %1$d</string>
+    <string name="level_label">Nível atual: –</string>
+    <string name="notification_channel">Escuta por voz</string>
+    <string name="notification_title">Gravador por Voz ativo</string>
+    <string name="notification_text">Escutando o microfone continuamente</string>
+    <string name="permission_needed">Conceda a permissão de microfone para iniciar</string>
+    <string name="status_running">Escuta ativa em segundo plano</string>
+    <string name="status_stopped">Escuta parada</string>
+</resources>
