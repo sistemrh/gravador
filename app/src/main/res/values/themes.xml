@@ -1,7 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Gravador" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/purple_500</item>
-        <item name="colorPrimaryDark">@color/purple_700</item>
-        <item name="colorSecondary">@color/teal_200</item>
+    <style name="Theme.Sentinel" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/sentinel_accent</item>
+        <item name="colorPrimaryDark">@color/sentinel_dark</item>
+        <item name="colorSecondary">@color/sentinel_safety</item>
+        <item name="android:windowBackground">@color/sentinel_dark</item>
+        <item name="android:statusBarColor">@color/sentinel_dark</item>
     </style>
 </resources>

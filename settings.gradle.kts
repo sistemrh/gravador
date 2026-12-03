@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Gravador por Voz"
+rootProject.name = "Sentinel"
 include(":app")

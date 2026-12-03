@@ -26,7 +26,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GravadorPorVoz-debug-apk
+          name: Sentinel-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish APK to apk branch
@@ -40,7 +40,7 @@ jobs:
             git checkout --orphan apk
             git rm -rf .
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk GravadorPorVoz-debug.apk
-          git add GravadorPorVoz-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Sentinel-debug.apk
+          git add Sentinel-debug.apk
           git commit -m "APK build ${GITHUB_RUN_NUMBER}"
           git push origin apk
