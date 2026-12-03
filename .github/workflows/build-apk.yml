@@ -19,16 +19,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build debug APK
+      - name: Build APKs
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug assembleRelease --no-daemon
+
+      - name: Prepare release APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Sentinel.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Sentinel-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Sentinel-apk
+          path: Sentinel.apk
 
       - name: Publish APK to apk branch
         if: github.event_name == 'push'
@@ -42,7 +46,7 @@ jobs:
             git checkout --orphan apk
             git rm -rf .
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk Sentinel-debug.apk
-          git add Sentinel-debug.apk
+          cp Sentinel.apk .
+          git add Sentinel.apk
           git commit -m "APK build ${GITHUB_RUN_NUMBER}"
           git push origin apk
