@@ -1,7 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="sentinel_dark">#0B0F1A</color>
+    <color name="sentinel_surface">#141A2A</color>
+    <color name="sentinel_accent">#E53935</color>
+    <color name="sentinel_safety">#2E7D32</color>
+    <color name="white">#FFFFFF</color>
+    <color name="muted">#9AA3B5</color>
 </resources>

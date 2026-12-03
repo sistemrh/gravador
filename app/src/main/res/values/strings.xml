@@ -1,26 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Gravador por Voz</string>
-    <string name="start_service">Iniciar escuta</string>
-    <string name="stop_service">Parar escuta</string>
-    <string name="threshold_label">Limiar de voz (RMS): %1$d</string>
-    <string name="level_label">Nível atual: –</string>
-    <string name="notification_channel">Escuta por voz</string>
-    <string name="notification_title">Gravador por Voz ativo</string>
-    <string name="notification_text">Escutando o microfone continuamente</string>
-    <string name="permission_needed">Conceda a permissão de microfone para iniciar</string>
-    <string name="status_running">Escuta ativa em segundo plano</string>
-    <string name="status_stopped">Escuta parada</string>
-    <string name="overlay_grant">Conceder permissão de sobreposição</string>
-    <string name="overlay_ok">Sobreposição concedida ✓</string>
-    <string name="fsi_grant">Permitir abertura em tela cheia</string>
-    <string name="fsi_ok">Abertura em tela cheia permitida ✓</string>
+    <string name="app_name">Sentinel</string>
+
+    <string name="notification_channel">Escuta do Sentinel</string>
+    <string name="alert_channel">Alertas de perigo</string>
+    <string name="notification_title">Sentinel ativo</string>
+    <string name="notification_text">Guardião invisível monitorando sinais de perigo</string>
+
+    <string name="tracking_channel">Rastreamento do Sentinel</string>
+    <string name="tracking_title">Sentinel — rastreamento ativo</string>
+    <string name="tracking_text">Enviando sua localização aos contatos de confiança</string>
+    <string name="tracking_stop">Parar rastreamento</string>
+
+    <string name="start_listening">Ativar guardião</string>
+    <string name="stop_listening">Desativar guardião</string>
+    <string name="panic_button">SOS — BOTÃO DE PÂNICO</string>
+    <string name="guidance_button">Orientação da vítima</string>
     <string name="test_recorder">Testar gravador nativo</string>
-    <string name="force_trigger">Forçar acionamento (diagnóstico)</string>
-    <string name="no_recorder_app">Nenhum app de gravação encontrado neste aparelho</string>
-    <string name="mode_external">Modo: abre o gravador nativo do Android ao detectar voz</string>
-    <string name="mode_internal">Gravador nativo indisponível — verifique permissões e o log abaixo</string>
-    <string name="fsi_channel">Acionamento do gravador</string>
-    <string name="fsi_title">Voz detectada</string>
-    <string name="fsi_text">Abrindo o gravador do Android</string>
-    <string name="manual_open_text">Toque para abrir o gravador do Android</string>
+    <string name="start_tracking">Iniciar rastreamento</string>
+    <string name="stop_tracking">Parar rastreamento</string>
+
+    <string name="emergency_number_label">Número de emergência (discagem automática)</string>
+    <string name="emergency_number_hint">190</string>
+    <string name="contacts_label">Contatos de confiança (SMS, separados por ;)</string>
+    <string name="contacts_hint">+5511999999999;+5511888888888</string>
+    <string name="threshold_label">Limiar de escuta: %1$d</string>
+
+    <string name="toast_missing_permissions">Conceda microfone, telefone, SMS e localização para o Sentinel proteger você</string>
+    <string name="toast_no_recorder">Nenhum gravador nativo encontrado neste aparelho</string>
+    <string name="reason_panic">botão de pânico</string>
+    <string name="reason_manual">acionamento manual</string>
+    <string name="log_title">Registro de eventos</string>
+
+    <string name="countdown_title">PERIGO DETECTADO</string>
+    <string name="countdown_detail">Motivo: %1$s · Pontuação: %2$d\nO Sentinel vai ligar para a emergência, enviar SMS com localização e iniciar o gravador nativo.</string>
+    <string name="countdown_cancel">NÃO É PERIGO — CANCELAR</string>
+
+    <string name="guidance_title">O que fazer agora</string>
+    <string name="guidance_body">Mantenha a calma. Respire fundo.\n\n• Se estiver em um assalto: não reaja, entregue o que pedem. Bens são substituíveis, sua vida não.\n• Afastar-se do agressor é sempre a prioridade: corra para um lugar público, movimentado e iluminado.\n• Grite palavras claras: “SOCORRO” e “POLÍCIA” — o Sentinel está gravando e seus contatos já sabem onde você está.\n• Ao falar com a polícia, informe: (1) onde você está, (2) o que está acontecendo, (3) quantas pessoas estão envolvidas.\n• Procure testemunhas e, se puder, filmar ou anotar características do agressor.\n• Se estiver ferido, peça ajuda médica: disque 192 (SAMU).\n• A gravação do gravador nativo fica salva na galeria — é evidência.\n\nVocê não está sozinho: o Sentinel avisou seus contatos com sua localização.</string>
+
+    <string name="call_190">Ligar para a emergência</string>
+    <string name="send_sms_now">Enviar minha localização agora</string>
+    <string name="start_recorder_now">Abrir gravador nativo</string>
+    <string name="close">Fechar</string>
 </resources>

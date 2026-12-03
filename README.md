@@ -1,31 +1,57 @@
-# Starthelp — Gravador por Voz
+# Sentinel — guardião invisível
 
-App Android (Kotlin) que **não grava nada**: é apenas um mecanismo de acionamento
-("start helper") do **gravador nativo do Android**. Escuta o microfone 24h em um
-serviço em primeiro plano (tipo `microphone`) com wake lock, mesmo em modo de
-descanso (Doze), e quando detecta voz abre o gravador nativo.
+App Android (Kotlin) de segurança pessoal. O Sentinel **não grava nada** por conta própria:
+ele apenas **aciona o gravador nativo do Android** quando detecta um sinal de perigo e
+coordena a resposta de emergência.
 
-## Comportamento
+## Como funciona
 
-- Detecção de voz por RMS usando `AudioRecord` (16 kHz, mono, PCM 16-bit).
-- Limiar de RMS ajustável na tela principal (100–10000), persistido em `SharedPreferences`.
-- Ao detectar som acima do limiar por 400 ms, o microfone do serviço é liberado e
-  o app tenta **abrir o gravador nativo** (`MediaStore.Audio.Media.RECORD_SOUND_ACTION`,
-  com alternativa por pacote: Samsung, Google, MIUI, ColorOS, Oppo, OnePlus...).
-- Caminhos de abertura automática, nesta ordem:
-  1. "Sobrepor outras janelas" (se concedida);
-  2. **Full-screen intent** — notificação que lança o gravador direto na tela,
-     mesmo bloqueado (no Android 14+ o Google nega por padrão a apps que não são
-     de chamadas/alarme; conceda pelo botão na tela principal ou via ADB:
-     `adb shell appops set com.sistemrh.gravador SYSTEM_ALERT_WINDOW allow`).
-- Se nenhum caminho estiver disponível, o app posta uma notificação acionável —
-  um toque abre o gravador (interação do usuário sempre é permitida).
-- Enquanto o gravador nativo usa o microfone, a escuta é suspensa e retomada
-  automaticamente quando ele volta a ficar livre (intervalo mínimo de 15 s entre
-  acionamentos).
-- A tela principal mostra o nível RMS atual, o modo ativo, um botão de teste do
-  gravador, um acionamento forçado para diagnóstico e um log das últimas etapas.
-- O app não possui gravador próprio nem armazena áudio.
+1. **Escuta ambiente** (`ListeningService`): serviço em primeiro plano (tipo `microphone`)
+   com wake lock monitora o RMS do microfone continuamente (16 kHz, mono, PCM 16-bit).
+2. **Detecção de grito**: som muito acima do limiar por 600 ms (RMS ≥ 3× o limiar de voz e
+   ≥ 1200) é tratado como grito/pedido de socorro — não como fala comum.
+3. **Análise de ameaça** (`ThreatAnalyzer`): após o grito, o microfone é liberado e uma
+   janela curta de reconhecimento de fala (pt-BR, preferência por modo offline) procura
+   palavras de perigo: *socorro, me ajuda, polícia, assalto, me solta, não me mata*…
+   - Grito (35–50 pts) + palavras graves (40 pts cada) geram uma pontuação.
+   - **≥ 70 pts** → escada completa de emergência.
+   - **40–69 pts** → gravador nativo + SMS com localização + rastreamento.
+   - **< 40 pts** → apenas registrado no log.
+4. **Escada de emergência** (`EmergencyManager`):
+   - Inicia o **gravador nativo** (`RECORD_SOUND_ACTION` ou pacotes conhecidos — o app
+     nunca grava áudio próprio e não armazena nada).
+   - Abre a tela de **contagem regressiva de 5 s em tela cheia** (visível na tela de
+     bloqueio) com botão **CANCELAR** — evita ligações falsas.
+   - Se não cancelada: **discagem automática** para o número de emergência (padrão 190),
+     **SMS com link de localização** para os contatos de confiança e início do
+     **rastreamento**.
+5. **Rastreamento** (`TrackingService`): serviço em primeiro plano (tipo `location`) que
+   envia a posição por SMS aos contatos a cada 60 s, com ação de parada na notificação.
+6. **Orientação da vítima** (`GuidanceActivity`): instruções práticas (assalto, agressão,
+   roteiro para a ligação policial) com botões de ligar, enviar localização e abrir o
+   gravador.
+7. **Botão de pânico** no app: aciona a escada completa imediatamente.
+
+## Permissões (todas pedidas com consentimento explícito na primeira ativação)
+
+| Permissão | Uso |
+|---|---|
+| `RECORD_AUDIO` | escuta ambiente do serviço de guarda |
+| `CALL_PHONE` | discagem automática do número de emergência |
+| `SEND_SMS` | SMS automático com localização |
+| `ACCESS_FINE_LOCATION` | link de localização nos SMS e rastreamento |
+| `FOREGROUND_SERVICE_MICROPHONE` / `_LOCATION` | escuta e rastreamento em segundo plano |
+| `POST_NOTIFICATIONS`, `WAKE_LOCK`, `USE_FULL_SCREEN_INTENT` | notificações, Doze e alerta em tela cheia |
+
+## Avisos importantes
+
+- **Ligações automáticas para 190**: as centrais de emergência pedem cautela com chamadas
+  automatizadas; a contagem regressiva cancelável reduz o risco, mas revise a régua de
+  pontuação antes de usar em produção e considere oferecer "só SMS" como padrão.
+- **Reconhecimento de fala**: a qualidade do modo offline varia por aparelho; sem
+  reconhecimento disponível, a escada cai para o critério de grito isolado.
+- **Privacidade**: o app não armazena áudio, texto ou localização localmente — tudo é
+  enviado direto aos contatos escolhidos pelo usuário.
 
 ## Stack
 
@@ -37,13 +63,3 @@ descanso (Doze), e quando detecta voz abre o gravador nativo.
 ```bash
 ./gradlew assembleDebug
 ```
-
-O APK compilado fica na branch `apk` (workflow do GitHub Actions).
-
-## Permissões
-
-- `RECORD_AUDIO` — detecção de voz
-- `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` — serviço em primeiro plano
-- `POST_NOTIFICATIONS` — notificações (Android 13+)
-- `WAKE_LOCK` — mantém a CPU ativa durante o Doze
-- `SYSTEM_ALERT_WINDOW` / `USE_FULL_SCREEN_INTENT` — abertura automática do gravador

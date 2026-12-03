@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.sistemrh.gravador"
+    namespace = "com.sistemrh.sentinel"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.sistemrh.gravador"
+        applicationId = "com.sistemrh.sentinel"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -22,6 +22,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -35,6 +36,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
