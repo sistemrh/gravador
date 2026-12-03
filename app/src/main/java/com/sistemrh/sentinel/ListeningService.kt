@@ -43,6 +43,7 @@ class ListeningService : Service() {
 
     private var screamMs = 0L
     private var peakRms = 0
+    private var lastTrigger = 0L
 
     override fun onCreate() {
         super.onCreate()
