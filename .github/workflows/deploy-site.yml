@@ -17,8 +17,6 @@ jobs:
 
       - name: Publicar web/ no branch gh-pages
         run: |
-          git config user.name "eco-bot"
-          git config user.email "noreply@github.com"
           if git ls-remote --exit-code --heads origin gh-pages | grep -q gh-pages; then
             git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
           else
@@ -28,6 +26,8 @@ jobs:
           # atualiza o site preservando download/ (APK) e servidor.json anterior
           cp -r web/. site/
           cd site
+          git config user.name "eco-bot"
+          git config user.email "noreply@github.com"
           git add -A
           git commit -m "site: deploy $(date -u +%FT%TZ)" || echo "nada mudou"
           git push origin gh-pages
