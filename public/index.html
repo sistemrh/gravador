@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b141a">
+<title>Eco — mensageiro efêmero</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- Entrada -->
+<div id="gate" class="gate">
+  <div class="card">
+    <div class="logo">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.2" fill="#25d366"/>
+        <circle cx="12" cy="12" r="8.2" stroke="#25d36655" stroke-width="1.6"/>
+        <circle cx="12" cy="12" r="11" stroke="#25d36622" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <h1>Eco</h1>
+    <p class="tag">As mensagens vivem pouco. A sala é a senha.<br>Sem número, sem cadastro, sem histórico.</p>
+
+    <label for="alias">Apelido <small>(é tudo que os outros veem)</small></label>
+    <input id="alias" maxlength="24" placeholder="ex.: raposa" autocomplete="off">
+
+    <label for="room">Frase da sala <small>(quem tiver a frase, entra. Ninguém mais.)</small></label>
+    <input id="room" type="password" placeholder="ex.: praia-azul-42" autocomplete="off">
+
+    <label for="ttl">Mensagens vivem</label>
+    <select id="ttl">
+      <option value="60">1 minuto</option>
+      <option value="300" selected>5 minutos</option>
+      <option value="0">até queimarem a sala</option>
+    </select>
+
+    <button id="enter">Entrar na sala</button>
+    <p id="gateErr" class="err"></p>
+    <p class="hint">A frase nunca sai do seu aparelho — o servidor só recebe um hash dela.</p>
+  </div>
+</div>
+
+<!-- Sala -->
+<div id="app" class="app hidden">
+  <header>
+    <div>
+      <h2 id="roomLabel">sala</h2>
+      <small id="presence">…</small>
+    </div>
+    <div class="hdr-actions">
+      <span id="keyOk" class="keyok hidden" title="Todos derivaram a mesma chave">🔐</span>
+      <button id="burn" title="Queimar sala: apaga tudo para todos">🔥</button>
+    </div>
+  </header>
+  <main id="msgs"></main>
+  <footer>
+    <input id="text" maxlength="2000" placeholder="Mensagem…" autocomplete="off">
+    <button id="send">➤</button>
+  </footer>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

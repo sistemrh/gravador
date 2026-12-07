@@ -1,0 +1,14 @@
+{
+  "name": "eco",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mensageiro efêmero: nada persiste, nada identifica, ninguém lê.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "ws": "^8.17.0"
+  }
+}

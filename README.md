@@ -1,49 +1,59 @@
-# Starthelp — Gravador por Voz
+# Eco — mensageiro efêmero
 
-App Android (Kotlin) que **não grava nada**: é apenas um mecanismo de acionamento
-("start helper") do **gravador nativo do Android**. Escuta o microfone 24h em um
-serviço em primeiro plano (tipo `microphone`) com wake lock, mesmo em modo de
-descanso (Doze), e quando detecta voz abre o gravador nativo.
+**As mensagens vivem pouco. A sala é a senha. Sem número, sem cadastro, sem histórico.**
 
-## Comportamento
+Eco é um mensageiro de tempo real parecido com o WhatsApp por fora — bolhas, "digitando…", PWA instalável no celular — mas com um modelo de privacidade invertido em relação aos grandes:
 
-- Detecção de voz por RMS usando `AudioRecord` (16 kHz, mono, PCM 16-bit).
-- Limiar de RMS ajustável na tela principal (100–10000), persistido em `SharedPreferences`.
-- Ao detectar som acima do limiar por 400 ms, o microfone do serviço é liberado e
-  o app tenta **abrir o gravador nativo** (`MediaStore.Audio.Media.RECORD_SOUND_ACTION`,
-  com alternativa por pacote: Samsung, Google, MIUI, ColorOS, Oppo, OnePlus...).
-- Caminhos de abertura automática, nesta ordem:
-  1. "Sobrepor outras janelas" (se concedida);
-  2. **Full-screen intent** — notificação que lança o gravador direto na tela,
-     mesmo bloqueado (no Android 14+ o Google nega por padrão a apps que não são
-     de chamadas/alarme; conceda pelo botão na tela principal ou via ADB:
-     `adb shell appops set com.sistemrh.gravador SYSTEM_ALERT_WINDOW allow`).
-- Se nenhum caminho estiver disponível, o app posta uma notificação acionável —
-  um toque abre o gravador (interação do usuário sempre é permitida).
-- Enquanto o gravador nativo usa o microfone, a escuta é suspensa e retomada
-  automaticamente quando ele volta a ficar livre (intervalo mínimo de 15 s entre
-  acionamentos).
-- A tela principal mostra o nível RMS atual, o modo ativo, um botão de teste do
-  gravador, um acionamento forçado para diagnóstico e um log das últimas etapas.
-- O app não possui gravador próprio nem armazena áudio.
+| | WhatsApp | **Eco** |
+|---|---|---|
+| Identidade | seu número de telefone | **um apelido** (nada mais) |
+| Histórico | guardado para sempre | **não existe** — nada toca disco |
+| Quem lê as mensagens | o destinatário (E2E) | **o destinatário (E2E) — e o servidor não vê nem o nome da sala** |
+| Convidar alguém | seu contato exposto | **compartilhe só a frase da sala** |
+| Quando as mensagens morrem | você configura (e esquece) | **por padrão: 1 ou 5 minutos, com contagem regressiva visível** |
+| Banco de dados | central | **nenhum — o servidor é um relógio de RAM** |
 
-## Stack
+## Como funciona (o modelo de privacidade)
 
-- Gradle Kotlin DSL, AGP 8.5.2, Kotlin 1.9.24
-- minSdk 26, targetSdk 34, compileSdk 34
+1. **A sala é a frase.** Quem sabe a frase entra; quem não sabe nem sabe que a sala existe. O cliente calcula `SHA-256(frase)` e envia **só o hash** — o servidor nunca vê a frase e não poderia "abrir" a sala.
+2. **A chave nasce no seu aparelho.** Do par *frase + hash* o cliente deriva (PBKDF2, 150 mil iterações) uma chave AES-256-GCM. Toda mensagem é cifrada **antes** de sair do celular.
+3. **O servidor é surdo.** Ele só vê `{iv, ciphertext}` e repassa. Não há banco de dados, não há log de conteúdo, não há analytics.
+4. **Mensagens com relógio.** Cada bolha mostra "✦ some em Xs" e se desintegra sozinha — nem o servidor sabe quando, porque nem sabe o que é.
+5. **🔥 Queimar sala.** Um toque apaga tudo, para todos, agora.
 
-## Build
+## Rodar
 
 ```bash
-./gradlew assembleDebug
+npm install
+npm start           # http://localhost:8080
 ```
 
-O APK compilado fica na branch `apk` (workflow do GitHub Actions).
+No celular, o cliente exige **HTTPS** (WebCrypto não roda em HTTP simples) — use um túnel:
 
-## Permissões
+```bash
+npx localtunnel --port 8080    # ou cloudflared tunnel --url http://localhost:8080
+```
 
-- `RECORD_AUDIO` — detecção de voz
-- `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` — serviço em primeiro plano
-- `POST_NOTIFICATIONS` — notificações (Android 13+)
-- `WAKE_LOCK` — mantém a CPU ativa durante o Doze
-- `SYSTEM_ALERT_WINDOW` / `USE_FULL_SCREEN_INTENT` — abertura automática do gravador
+Abra no navegador do celular → "Adicionar à tela inicial" → vira um app.
+
+## Estrutura
+
+```
+server.js          relógio de salas em RAM (Node + ws)
+public/            PWA: index.html, app.js (WebCrypto), style.css, manifest, sw.js
+```
+
+## Roadmap
+
+- [x] **Fase 1 — núcleo privado:** salas por frase, E2E AES-GCM, efemeridade com contagem, presença, "digitando…", PWA
+- [ ] **Fase 2 — agentes IA como participantes:** convide um agente (ex.: Adner) para a sala
+- [ ] **Fase 3 — identidade com chaves persistentes:** par de chaves no dispositivo, "me siga pelo alias"
+- [ ] **Fase 4 — modo rede viva:** o servidor sobe em janelas gratuitas e o cliente reconecta quando a rede acorda
+- [ ] **Fase 5 — mesh offline:** Bluetooth/WiFi Direct quando não há internet
+
+## Limitações honestas (fase 1)
+
+- Quem tem a frase pode copiar/colar o conteúdo manualmente — como em qualquer mensageiro.
+- O apelido é visível na sala (texto plano). Não é anonimato contra quem está dentro.
+- Sem verificação de chave fora da banda (fase 3) — a frase forte é a segurança hoje.
+- Sem histórico: saiu da sala, perdeu o que rolou. **É proposital.**
