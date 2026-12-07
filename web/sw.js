@@ -1,6 +1,6 @@
 /* Eco PWA — cacheia só a casca do app. Nunca cacheia conteúdo. */
 const SHELL = 'eco-shell-v1';
-const ASSETS = ['/', '/app.js', '/style.css', '/icon.svg', '/manifest.webmanifest'];
+const ASSETS = ['./', './app.js', './style.css', './icon.svg', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

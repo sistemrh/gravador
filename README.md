@@ -36,11 +36,23 @@ npx localtunnel --port 8080    # ou cloudflared tunnel --url http://localhost:80
 
 Abra no navegador do celular → "Adicionar à tela inicial" → vira um app.
 
+## Site + APK (tudo automático pelo GitHub)
+
+| O que | Como | Onde |
+|---|---|---|
+| **Site (PWA)** | workflow `🌐 Site` publica `web/` no branch `gh-pages` | `https://sistemrh.github.io/gravador/` |
+| **Servidor ao vivo** | workflow `🟢 Eco ao vivo` sobe o servidor no Actions + túnel e publica a URL em `servidor.json` no site — **o site e o app acham o servidor sozinhos** | link aparece no Summary do run |
+| **APK Android** | workflow `📦 APK` compila o wrapper (`android/`) e publica em `download/eco.apk` no site | `https://sistemrh.github.io/gravador/download/eco.apk` |
+
+Ativar o Pages uma única vez: **Settings → Pages → Source: Deploy from branch → `gh-pages` / `/ (root)`**.
+
 ## Estrutura
 
 ```
 server.js          relógio de salas em RAM (Node + ws)
-public/            PWA: index.html, app.js (WebCrypto), style.css, manifest, sw.js
+web/               PWA: index.html, app.js (WebCrypto), style.css, manifest, sw.js
+android/           app Android nativo (WebView) que abre o site
+.github/workflows/ eco-live (servidor + túnel), deploy-site (Pages), build-apk
 ```
 
 ## Roadmap

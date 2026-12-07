@@ -3,6 +3,9 @@ name: 🟢 Eco ao vivo (chat efêmero)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   eco:
     runs-on: ubuntu-latest
@@ -50,14 +53,24 @@ jobs:
             echo ""
             echo "### 👉 Abra no celular: [${{ env.ECO_URL }}](${{ env.ECO_URL }})"
             echo ""
-            echo "1. Escolha um apelido e uma **frase da sala** (passe para quem deve entrar)"
-            echo "2. As mensagens vivem 1 ou 5 minutos — ou até 🔥 queimar a sala"
-            echo "3. \"Adicionar à tela inicial\" vira app"
+            echo "Também funciona pelo [site](https://sistemrh.github.io/gravador/) e pelo app Android — eles acham este servidor sozinhos."
             echo ""
             echo "⏱️ Ambiente ao vivo por ~5h30. Para renovar, dispare o workflow de novo."
-            echo ""
-            echo "🔐 Lembre: o servidor só recebe o hash da frase — as mensagens são ilegíveis para ele."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar servidor.json no site (o site e o app acham o servidor sozinhos)
+        run: |
+          if ! git ls-remote --exit-code --heads origin gh-pages | grep -q gh-pages; then
+            echo "gh-pages ainda não existe — o workflow 🌐 Site precisa rodar uma vez."; exit 0
+          fi
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+          cd site
+          git config user.name "eco-bot"
+          git config user.email "noreply@github.com"
+          printf '{\n  "url": "%s",\n  "at": "%s"\n}\n' "$ECO_URL" "$(date -u +%FT%TZ)" > servidor.json
+          git add servidor.json
+          git commit -m "servidor ao vivo: $ECO_URL" || echo "igual ao anterior"
+          git push origin gh-pages
 
       - name: Manter vivo (~5h30)
         run: |

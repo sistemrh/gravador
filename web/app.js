@@ -40,12 +40,32 @@ async function roomHash(pass) {
   return b64(d).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32).toLowerCase();
 }
 
+// ---------- servidor ----------
+// No servidor próprio (dev) o WS é o mesmo host. No Pages/APK, o endereço
+// vem de ./servidor.json (publicado pelo workflow ao vivo) ou digitado.
+const ON_PAGES = /github\.io$/.test(location.hostname);
+let SERVER = '';
+
+async function resolveServer() {
+  if (!ON_PAGES) return location.origin;
+  try {
+    const j = await fetch('./servidor.json', { cache: 'no-store' }).then((r) => r.json());
+    if (j && j.url) return String(j.url);
+  } catch { /* sem servidor publicado */ }
+  return localStorage.getItem('eco.servidor') || '';
+}
+
 // ---------- entrar ----------
 $('enter').addEventListener('click', async () => {
   const alias = $('alias').value.trim();
   const pass = $('room').value.trim();
   const err = $('gateErr');
   if (!pass || pass.length < 4) { err.textContent = 'A frase da sala precisa de pelo menos 4 caracteres.'; return; }
+  if (ON_PAGES) {
+    const typed = $('server').value.trim().replace(/\/$/, '');
+    if (typed) { SERVER = typed; localStorage.setItem('eco.servidor', typed); }
+    if (!SERVER) { err.textContent = 'Nenhum servidor ao vivo. Dispare o workflow “Eco ao vivo” e aguarde, ou digite o endereço.'; return; }
+  }
   err.textContent = 'Derivando chaves…';
   try {
     const rh = await roomHash(pass);
@@ -58,12 +78,14 @@ $('enter').addEventListener('click', async () => {
 $('room').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enter').click(); });
 
 function openSocket(cfg) {
-  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-  const ws = new WebSocket(proto + location.host + '/ws');
+  const base = SERVER || location.origin;
+  const wsUrl = base.replace(/^http/, 'ws') + '/ws';
+  const ws = new WebSocket(wsUrl);
   ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room: cfg.roomHash, alias: cfg.alias }));
   ws.onclose = () => { if (S) note('Conexão perdida. Recarregue a página para reconectar.'); };
+  ws.onerror = () => { if (!S) $('gateErr').textContent = 'Não consegui falar com o servidor ' + base; };
   ws.onmessage = (e) => onServer(JSON.parse(e.data));
-  S = { ...cfg, ws };
+  S = { ...cfg, ws, server: base };
 }
 
 function onServer(m) {
@@ -71,7 +93,7 @@ function onServer(m) {
     S.uid = m.uid;
     gate.classList.add('hidden');
     app.classList.remove('hidden');
-    $('roomLabel').textContent = 'sala ' + S.roomHash.slice(0, 6) + '… · ' + TTL_LABEL[S.ttl] || '';
+    $('roomLabel').textContent = 'sala ' + S.roomHash.slice(0, 6) + '… · ' + (TTL_LABEL[S.ttl] || '');
     renderPresence(m.members);
   } else if (m.t === 'presence') {
     renderPresence(m.members);
@@ -171,3 +193,14 @@ function wipe(text) {
   note(text);
   $('presence').textContent = 'sala queimada — entre com a frase novamente ou recarregue';
 }
+
+// ---------- inicialização ----------
+(async () => {
+  if (ON_PAGES) {
+    $('serverRow').classList.remove('hidden');
+    const s = await resolveServer();
+    SERVER = s;
+    if (s) $('server').value = s;
+    $('apkLink').hidden = false;
+  }
+})();

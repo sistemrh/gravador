@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b141a">
 <title>Eco — mensageiro efêmero</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
@@ -37,9 +37,15 @@
       <option value="0">até queimarem a sala</option>
     </select>
 
+    <div id="serverRow" class="hidden">
+      <label for="server">Servidor <small>(detectado automaticamente)</small></label>
+      <input id="server" placeholder="https://…trycloudflare.com" autocomplete="off">
+    </div>
+
     <button id="enter">Entrar na sala</button>
     <p id="gateErr" class="err"></p>
     <p class="hint">A frase nunca sai do seu aparelho — o servidor só recebe um hash dela.</p>
+    <p class="hint" id="apkLink" hidden><a href="download/eco.apk" style="color:#25d366">⬇️ baixar app Android (APK)</a></p>
   </div>
 </div>
 
