@@ -2,6 +2,9 @@ name: 🟢 Eco ao vivo (chat efêmero)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/eco-live.yml', 'server.js', 'web/**']
 
 permissions:
   contents: write

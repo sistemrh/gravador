@@ -50,8 +50,8 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
   let p = req.url.split('?')[0];
   if (p === '/') p = '/index.html';
-  const f = path.join(__dirname, 'public', path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
-  if (!f.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403).end(); return; }
+  const f = path.join(__dirname, 'web', path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
+  if (!f.startsWith(path.join(__dirname, 'web'))) { res.writeHead(403).end(); return; }
   fs.readFile(f, (err, buf) => {
     if (err) { res.writeHead(404).end(); return; }
     const types = {
