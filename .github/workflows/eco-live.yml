@@ -58,19 +58,27 @@ jobs:
             echo "⏱️ Ambiente ao vivo por ~5h30. Para renovar, dispare o workflow de novo."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publicar servidor.json no site (o site e o app acham o servidor sozinhos)
+      - name: Publicar servidor.json (main + gh-pages — o site e o app acham o servidor sozinhos)
         run: |
-          if ! git ls-remote --exit-code --heads origin gh-pages | grep -q gh-pages; then
-            echo "gh-pages ainda não existe — o workflow 🌐 Site precisa rodar uma vez."; exit 0
-          fi
-          git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
-          cd site
+          printf '{\n  "url": "%s",\n  "at": "%s"\n}\n' "$ECO_URL" "$(date -u +%FT%TZ)" > /tmp/servidor.json
+          # main
           git config user.name "eco-bot"
           git config user.email "noreply@github.com"
-          printf '{\n  "url": "%s",\n  "at": "%s"\n}\n' "$ECO_URL" "$(date -u +%FT%TZ)" > servidor.json
+          cp /tmp/servidor.json servidor.json
           git add servidor.json
-          git commit -m "servidor ao vivo: $ECO_URL" || echo "igual ao anterior"
-          git push origin gh-pages
+          git commit -m "servidor ao vivo: $ECO_URL" || echo "igual"
+          git push origin HEAD:main || true
+          # gh-pages (para o site)
+          if git ls-remote --exit-code --heads origin gh-pages | grep -q gh-pages; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+            cd site
+            git config user.name "eco-bot"
+            git config user.email "noreply@github.com"
+            cp /tmp/servidor.json servidor.json
+            git add servidor.json
+            git commit -m "servidor ao vivo: $ECO_URL" || echo "igual"
+            git push origin gh-pages
+          fi
 
       - name: Manter vivo (~5h30)
         run: |
