@@ -1,0 +1,67 @@
+name: 🟢 Eco ao vivo (chat efêmero)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  eco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar e subir o Eco
+        run: |
+          npm install --no-audit --no-fund
+          nohup node server.js > eco.log 2>&1 &
+          for i in $(seq 1 15); do
+            curl -sf http://localhost:8080/ >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:8080/ >/dev/null || { cat eco.log; exit 1; }
+          echo "Eco no ar em localhost:8080"
+
+      - name: Instalar cloudflared
+        run: |
+          curl -sL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /tmp/cloudflared
+          sudo mv /tmp/cloudflared /usr/local/bin/cloudflared
+
+      - name: Abrir túnel público (HTTPS)
+        run: |
+          nohup cloudflared tunnel --url http://localhost:8080 > tunnel.log 2>&1 &
+          URL=""
+          for i in $(seq 1 45); do
+            URL="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log | head -1)"
+            [ -n "$URL" ] && break
+            sleep 2
+          done
+          [ -n "$URL" ] || { echo "túnel não subiu"; cat tunnel.log; exit 1; }
+          echo "ECO_URL=$URL" >> "$GITHUB_ENV"
+          echo "ECO: $URL"
+
+      - name: Publicar o endereço no resumo
+        run: |
+          {
+            echo "## 🟢 Eco ao vivo"
+            echo ""
+            echo "### 👉 Abra no celular: [${{ env.ECO_URL }}](${{ env.ECO_URL }})"
+            echo ""
+            echo "1. Escolha um apelido e uma **frase da sala** (passe para quem deve entrar)"
+            echo "2. As mensagens vivem 1 ou 5 minutos — ou até 🔥 queimar a sala"
+            echo "3. \"Adicionar à tela inicial\" vira app"
+            echo ""
+            echo "⏱️ Ambiente ao vivo por ~5h30. Para renovar, dispare o workflow de novo."
+            echo ""
+            echo "🔐 Lembre: o servidor só recebe o hash da frase — as mensagens são ilegíveis para ele."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Manter vivo (~5h30)
+        run: |
+          for i in $(seq 1 330); do
+            curl -sf http://localhost:8080/ >/dev/null 2>&1 || echo "eco caiu em $i"
+            sleep 60
+          done
