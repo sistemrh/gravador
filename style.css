@@ -119,3 +119,33 @@ footer button {
   background: var(--accent); color: #06231a;
   font-size: 18px;
 }
+
+/* ---------- home: lista de conversas ---------- */
+#rooms { position: relative; }
+.roomrow {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #16232a;
+  cursor: pointer;
+}
+.roomrow:active { background: #172229; }
+.roomname { font-size: 16px; font-weight: 600; }
+.roomsub { font-size: 12px; color: var(--muted); }
+.roomdel {
+  background: none; border: 0; font-size: 16px;
+  opacity: 0.5; padding: 8px;
+}
+#fab {
+  position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom));
+  width: 58px; height: 58px; border-radius: 50%;
+  border: 0;
+  background: var(--accent); color: #06231a;
+  font-size: 30px; line-height: 1;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+.back, .hdrbtn {
+  background: none; border: 0; color: var(--text);
+  font-size: 18px; padding: 6px 8px; cursor: pointer;
+}
+.back { position: absolute; left: 10px; top: 14px; }
+.card { position: relative; padding-top: 40px; }
