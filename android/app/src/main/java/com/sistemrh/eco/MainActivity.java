@@ -8,7 +8,6 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
 
-    private static final String SITE_URL = "https://sistemrh.github.io/gravador/";
     private WebView web;
 
     @Override
@@ -18,8 +17,8 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        web.setWebViewClient(new WebViewClient());
-        web.loadUrl(SITE_URL);
+        // a interface vive dentro do APK; ela descobre o servidor sozinha
+        web.loadUrl("file:///android_asset/www/index.html");
         setContentView(web);
     }
 

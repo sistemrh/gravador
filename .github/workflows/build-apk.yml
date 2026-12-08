@@ -29,6 +29,9 @@ jobs:
             unzip -q /tmp/gradle.zip -d /tmp
             GRADLE_BIN=/tmp/gradle-8.7/bin/gradle
           fi
+          # interface embutida no APK (não depende do GitHub Pages)
+          mkdir -p android/app/src/main/assets/www
+          cp web/index.html web/app.js web/style.css web/icon.svg web/manifest.webmanifest android/app/src/main/assets/www/
           cd android
           "$GRADLE_BIN" assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/eco.apk
