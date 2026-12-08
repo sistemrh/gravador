@@ -5,7 +5,66 @@ const TTL_LABEL = { 60: '1 min', 300: '5 min', 0: 'sessão' };
 let S = null; // estado: { ws, uid, alias, roomHash, key, ttl, room }
 
 const $ = (id) => document.getElementById(id);
-const gate = $('gate'), app = $('app');
+const gate = $('gate'), app = $('app'), home = $('home');
+
+// ---------- lista de salas (só no aparelho; nunca vai para o servidor) ----------
+const ROOMS_KEY = 'eco.rooms';
+const loadRooms = () => { try { return JSON.parse(localStorage.getItem(ROOMS_KEY)) || []; } catch { return []; } };
+const saveRooms = (r) => localStorage.setItem(ROOMS_KEY, JSON.stringify(r));
+function rememberRoom(entry) {
+  const rooms = loadRooms().filter((r) => r.phrase !== entry.phrase);
+  rooms.unshift(entry);
+  saveRooms(rooms.slice(0, 20));
+}
+function forgetRoom(phrase) {
+  saveRooms(loadRooms().filter((r) => r.phrase !== phrase));
+}
+
+function renderHome() {
+  app.classList.add('hidden');
+  gate.classList.add('hidden');
+  home.classList.remove('hidden');
+  const rooms = loadRooms();
+  $('homeHint').textContent = rooms.length ? rooms.length + ' conversa(s) salvas neste aparelho' : 'nada salvo neste aparelho';
+  const list = $('rooms');
+  list.innerHTML = '';
+  if (!rooms.length) {
+    const hint = document.createElement('div');
+    hint.className = 'system';
+    hint.style.margin = '40px auto';
+    hint.textContent = 'Toque no ＋ para criar sua primeira conversa';
+    list.append(hint);
+    return;
+  }
+  for (const r of rooms) {
+    const row = document.createElement('div');
+    row.className = 'roomrow';
+    const info = document.createElement('div');
+    info.style.flex = '1';
+    info.innerHTML = ''; // sempre via textContent
+    const t = document.createElement('div'); t.className = 'roomname'; t.textContent = r.label || 'sala';
+    const s = document.createElement('div'); s.className = 'roomsub';
+    s.textContent = 'você: ' + r.alias + ' · mensagens vivem ' + (TTL_LABEL[r.ttl] || '?');
+    info.append(t, s);
+    const del = document.createElement('button');
+    del.className = 'roomdel'; del.textContent = '🗑'; del.title = 'Esquecer esta sala';
+    del.addEventListener('click', (e) => { e.stopPropagation(); forgetRoom(r.phrase); renderHome(); });
+    row.append(info, del);
+    row.addEventListener('click', () => joinRoom(r));
+    list.append(row);
+  }
+}
+
+function showGate(withBack) {
+  app.classList.add('hidden');
+  home.classList.add('hidden');
+  gate.classList.remove('hidden');
+  $('gateBack').classList.toggle('hidden', !withBack);
+}
+
+$('gateBack').addEventListener('click', renderHome);
+$('fab').addEventListener('click', () => { $('label').value = ''; $('gateErr').textContent = ''; showGate(true); });
+$('back').addEventListener('click', () => { try { S && S.ws.close(); } catch {} S = null; renderHome(); });
 
 // ---------- cripto (WebCrypto, local) ----------
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -70,6 +129,7 @@ async function resolveServer() {
 
 // ---------- entrar ----------
 $('enter').addEventListener('click', async () => {
+  const label = $('label').value.trim() || 'sala';
   const alias = $('alias').value.trim();
   const pass = $('room').value.trim();
   const err = $('gateErr');
@@ -81,14 +141,24 @@ $('enter').addEventListener('click', async () => {
   }
   err.textContent = 'Derivando chaves…';
   try {
+    const ttl = parseInt($('ttl').value, 10);
     const rh = await roomHash(pass);
     const { key, check } = await deriveKeys(pass, rh);
-    openSocket({ alias, roomHash: rh, key, check, ttl: parseInt($('ttl').value, 10) });
+    rememberRoom({ label, phrase: pass, alias: alias || 'anonimo', ttl });
+    openSocket({ alias, roomHash: rh, key, check, ttl, label, phrase: pass });
   } catch (e) {
     err.textContent = 'Seu navegador não suporta criptografia segura (precisa de HTTPS).';
   }
 });
 $('room').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enter').click(); });
+
+// entrar direto pela lista de conversas
+async function joinRoom(r) {
+  if (REMOTE_MODE && !SERVER) SERVER = await resolveServer();
+  const rh = await roomHash(r.phrase);
+  const { key, check } = await deriveKeys(r.phrase, rh);
+  openSocket({ alias: r.alias, roomHash: rh, key, check, ttl: r.ttl, label: r.label, phrase: r.phrase });
+}
 
 function openSocket(cfg) {
   const base = SERVER || location.origin;
@@ -104,9 +174,10 @@ function openSocket(cfg) {
 function onServer(m) {
   if (m.t === 'joined') {
     S.uid = m.uid;
+    home.classList.add('hidden');
     gate.classList.add('hidden');
     app.classList.remove('hidden');
-    $('roomLabel').textContent = 'sala ' + S.roomHash.slice(0, 6) + '… · ' + (TTL_LABEL[S.ttl] || '');
+    $('roomLabel').textContent = (S.label || 'sala') + ' · ' + (TTL_LABEL[S.ttl] || '');
     renderPresence(m.members);
   } else if (m.t === 'presence') {
     renderPresence(m.members);
@@ -207,6 +278,24 @@ function wipe(text) {
   $('presence').textContent = 'sala queimada — entre com a frase novamente ou recarregue';
 }
 
+// ---------- convidar pessoas (a frase via no fragmento #, nunca no servidor) ----------
+$('share').addEventListener('click', async () => {
+  if (!S) return;
+  const frase = S.phrase || '';
+  let text;
+  if (!IS_APK && location.protocol.startsWith('http')) {
+    const link = location.origin + location.pathname + '#sala=' + encodeURIComponent(frase);
+    text = '🟢 Entre na minha sala no Eco (chat efêmero):\n' + link + '\n\nA frase da sala já vem no link. Abra e escolha seu apelido.';
+  } else {
+    text = '🟢 Entre na minha sala no Eco (chat efêmero):\nAbra o app Eco e use a frase da sala:\n' + frase + '\n\nServidor: ' + (SERVER || 'ao vivo agora');
+  }
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Eco — convite', text }); return; } catch { /* usuário cancelou */ }
+  }
+  try { await navigator.clipboard.writeText(text); note('🤝 Convite copiado! Cole para quem quiser chamar.'); }
+  catch { note('Convite:\n' + text); }
+});
+
 // ---------- inicialização ----------
 (async () => {
   if (REMOTE_MODE) {
@@ -215,5 +304,19 @@ function wipe(text) {
     SERVER = s;
     if (s) $('server').value = s;
     if (ON_PAGES && !IS_APK) $('apkLink').hidden = false;
+  }
+  // convite recebido? #sala=frase → pré-preenche e abre o formulário
+  const mh = location.hash.match(/^#sala=(.+)$/);
+  if (mh) {
+    history.replaceState(null, '', location.pathname); // limpa o hash (a frase não fica na barra)
+    showGate(loadRooms().length > 0);
+    $('room').value = decodeURIComponent(mh[1]);
+    const last = loadRooms()[0];
+    if (last && !$('alias').value) $('alias').value = last.alias;
+    $('gateErr').textContent = '✅ Convite recebido — escolha seu apelido e entre.';
+  } else if (loadRooms().length) {
+    renderHome();
+  } else {
+    showGate(false);
   }
 })();

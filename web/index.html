@@ -11,9 +11,20 @@
 </head>
 <body>
 
-<!-- Entrada -->
-<div id="gate" class="gate">
+<!-- Home: lista de conversas -->
+<div id="home" class="app hidden">
+  <header>
+    <h2 style="font-size:18px">Eco</h2>
+    <small id="homeHint"></small>
+  </header>
+  <main id="rooms" style="padding:0"></main>
+  <button id="fab" title="Nova conversa">＋</button>
+</div>
+
+<!-- Entrada / nova conversa -->
+<div id="gate" class="gate hidden">
   <div class="card">
+    <button id="gateBack" class="back hidden" title="Voltar">←</button>
     <div class="logo">
       <svg width="56" height="56" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="4.2" fill="#25d366"/>
@@ -23,6 +34,9 @@
     </div>
     <h1>Eco</h1>
     <p class="tag">As mensagens vivem pouco. A sala é a senha.<br>Sem número, sem cadastro, sem histórico.</p>
+
+    <label for="label">Nome da conversa <small>(só no seu aparelho)</small></label>
+    <input id="label" maxlength="30" placeholder="ex.: família, galera" autocomplete="off">
 
     <label for="alias">Apelido <small>(é tudo que os outros veem)</small></label>
     <input id="alias" maxlength="24" placeholder="ex.: raposa" autocomplete="off">
@@ -52,13 +66,15 @@
 <!-- Sala -->
 <div id="app" class="app hidden">
   <header>
-    <div>
+    <button id="back" class="hdrbtn" title="Voltar">←</button>
+    <div style="flex:1;min-width:0">
       <h2 id="roomLabel">sala</h2>
       <small id="presence">…</small>
     </div>
     <div class="hdr-actions">
       <span id="keyOk" class="keyok hidden" title="Todos derivaram a mesma chave">🔐</span>
-      <button id="burn" title="Queimar sala: apaga tudo para todos">🔥</button>
+      <button id="share" class="hdrbtn" title="Convidar pessoas">🤝</button>
+      <button id="burn" class="hdrbtn" title="Queimar sala: apaga tudo para todos">🔥</button>
     </div>
   </header>
   <main id="msgs"></main>
@@ -68,6 +84,6 @@
   </footer>
 </div>
 
-<script src="/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
