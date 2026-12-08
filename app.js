@@ -41,18 +41,31 @@ async function roomHash(pass) {
 }
 
 // ---------- servidor ----------
-// No servidor próprio (dev) o WS é o mesmo host. No Pages/APK, o endereço
-// vem de ./servidor.json (publicado pelo workflow ao vivo) ou digitado.
+// - No servidor próprio (dev): o WS é o mesmo host.
+// - No site (Pages): endereço vem de ./servidor.json (publicado pelo workflow).
+// - No APK (file://): interface embutida; endereço vem do servidor.json
+//   publicado no branch gh-pages (raw.githubusercontent responde com CORS *).
+const IS_APK = location.protocol === 'file:';
 const ON_PAGES = /github\.io$/.test(location.hostname);
+const REMOTE_MODE = IS_APK || ON_PAGES;
 let SERVER = '';
 
 async function resolveServer() {
-  if (!ON_PAGES) return location.origin;
-  try {
-    const j = await fetch('./servidor.json', { cache: 'no-store' }).then((r) => r.json());
-    if (j && j.url) return String(j.url);
-  } catch { /* sem servidor publicado */ }
-  return localStorage.getItem('eco.servidor') || '';
+  if (IS_APK) {
+    try {
+      const j = await fetch('https://raw.githubusercontent.com/sistemrh/gravador/gh-pages/servidor.json', { cache: 'no-store' }).then((r) => r.json());
+      if (j && j.url) return String(j.url);
+    } catch { /* sem servidor publicado */ }
+    return localStorage.getItem('eco.servidor') || '';
+  }
+  if (ON_PAGES) {
+    try {
+      const j = await fetch('./servidor.json', { cache: 'no-store' }).then((r) => r.json());
+      if (j && j.url) return String(j.url);
+    } catch { /* sem servidor publicado */ }
+    return localStorage.getItem('eco.servidor') || '';
+  }
+  return location.origin;
 }
 
 // ---------- entrar ----------
@@ -61,7 +74,7 @@ $('enter').addEventListener('click', async () => {
   const pass = $('room').value.trim();
   const err = $('gateErr');
   if (!pass || pass.length < 4) { err.textContent = 'A frase da sala precisa de pelo menos 4 caracteres.'; return; }
-  if (ON_PAGES) {
+  if (REMOTE_MODE) {
     const typed = $('server').value.trim().replace(/\/$/, '');
     if (typed) { SERVER = typed; localStorage.setItem('eco.servidor', typed); }
     if (!SERVER) { err.textContent = 'Nenhum servidor ao vivo. Dispare o workflow “Eco ao vivo” e aguarde, ou digite o endereço.'; return; }
@@ -196,11 +209,11 @@ function wipe(text) {
 
 // ---------- inicialização ----------
 (async () => {
-  if (ON_PAGES) {
+  if (REMOTE_MODE) {
     $('serverRow').classList.remove('hidden');
     const s = await resolveServer();
     SERVER = s;
     if (s) $('server').value = s;
-    $('apkLink').hidden = false;
+    if (ON_PAGES && !IS_APK) $('apkLink').hidden = false;
   }
 })();
